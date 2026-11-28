@@ -26,7 +26,7 @@ public static class InventoryEndpoints
 
         try
         {
-            var response = await progressionService.PurchaseItemAsync(userId, request.ItemId, request.Currency, request.Cost, request.Quantity, ct);
+            var response = await progressionService.PurchaseItemAsync(userId, request.ItemId, request.Currency, request.Cost, ct);
             return ApiResults.Ok(response);
         }
         catch (InvalidOperationException ex)
@@ -41,8 +41,7 @@ public static class InventoryEndpoints
 
     private static string GetUserId(HttpContext context)
     {
-        return context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ??
-               context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value ??
+        return context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value ??
                context.User.Identity?.Name ??
                string.Empty;
     }

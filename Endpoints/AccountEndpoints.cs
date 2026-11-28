@@ -23,7 +23,6 @@ public static class AccountEndpoints
 
     private static async Task<IResult> SignupAsync(
         SignupRequest request,
-        UnityIdentityService unityIdentityService, // <--- New Dependency
         MongoDbContext db,
         PasswordService passwordService,
         JwtTokenService jwtTokenService,
@@ -53,24 +52,14 @@ public static class AccountEndpoints
             return ApiResults.Error("Username already exists", StatusCodes.Status409Conflict);
         }
 
-        var nextId = await db.GetNextSequenceAsync("users", ct);
-
         var user = new User
         {
-            Id = nextId.ToString(),
-            Role = nextId == 0 ? "Admin" : "Player", // First user (ID 0) is Admin
             Username = request.Username.Trim(),
             UsernameNormalized = normalizedUsername,
             PasswordHash = passwordService.HashPassword(request.Password),
             CreatedAt = DateTime.UtcNow,
-            LastLogin = DateTime.UtcNow,
-            Dust = 1000,
-            Crystals = 100,
-            Level = 1
+            LastLogin = DateTime.UtcNow
         };
-
-        var unityId = await unityIdentityService.CreateUnityPlayerAsync(user.Id);
-        user.UnityPlayerId = unityId;
 
         try
         {
@@ -118,21 +107,6 @@ public static class AccountEndpoints
             return ApiResults.Error("Invalid username or password", StatusCodes.Status401Unauthorized);
         }
 
-        if (user.IsBanned)
-        {
-            if (user.BanExpiresAt.HasValue && user.BanExpiresAt.Value < DateTime.UtcNow)
-            {
-                // Ban expired, allow login (and maybe unban in DB strictly speaking, but for now just allow)
-                // Optionally auto-unban here:
-                var unban = Builders<User>.Update.Set(u => u.IsBanned, false).Set(u => u.BanExpiresAt, null);
-                await db.Users.UpdateOneAsync(u => u.Id == user.Id, unban, cancellationToken: ct);
-            }
-            else
-            {
-                return ApiResults.Error($"This account is banned. Reason: {user.BanReason ?? "Violation of terms"}", StatusCodes.Status403Forbidden);
-            }
-        }
-
         var update = Builders<User>.Update.Set(u => u.LastLogin, DateTime.UtcNow);
         await db.Users.UpdateOneAsync(u => u.Id == user.Id, update, cancellationToken: ct);
 
@@ -171,7 +145,6 @@ public static class AccountEndpoints
             progression.Dust,
             progression.Crystals,
             progression.Inventory,
-            progression.OwnedWeapons,
             progression
         ));
     }

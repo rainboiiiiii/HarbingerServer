@@ -41,16 +41,9 @@ public static class MatchReportEndpoints
                 awards = awards.Select(a => new
                 {
                     userId = a.UserId,
-                    accountXpAwarded = a.AccountXpAwarded,
-                    seasonPassXpAwarded = a.SeasonPassXpAwarded,
-                    dustAwarded = a.DustAwarded,
-                    crystalsAwarded = a.CrystalsAwarded,
+                    xpAwarded = a.XpAwarded,
                     newXp = a.NewXp,
-                    newLevel = a.NewLevel,
-                    newDust = a.NewDust,
-                    newCrystals = a.NewCrystals,
-                    newSeasonPassXp = a.NewSeasonPassXp,
-                    newSeasonPassLevel = a.NewSeasonPassLevel
+                    newLevel = a.NewLevel
                 }).ToArray()
             });
         }
@@ -72,8 +65,7 @@ public static class MatchReportEndpoints
 
     private static string GetUserId(HttpContext context)
     {
-        return context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ??
-               context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value ??
+        return context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value ??
                context.User.Identity?.Name ??
                string.Empty;
     }
