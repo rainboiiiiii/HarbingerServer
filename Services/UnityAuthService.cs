@@ -1,59 +1,90 @@
 using System.Net.Http.Headers;
 using System.Text;
-using System.Text.Json;
+using GameBackend.Api.Data;
+using Microsoft.Extensions.Options;
+using Newtonsoft.Json;
+
+namespace GameBackend.Api.Services;
 
 public class UnityAuthService
 {
     private readonly HttpClient _httpClient;
+    private readonly UnityAuthOptions _options;
     private readonly ILogger<UnityAuthService> _logger;
-    private string? _accessToken;
+    private readonly SemaphoreSlim _tokenLock = new(1, 1);
+    private string? _cachedToken;
+    private DateTime _expiresAtUtc;
 
-    // 1. MUST BE THE 'KEY ID' from image_6dd884.png (starting with 4698...)
-    private const string ClientId = "2725d93b-a83d-45ff-bb47-0fbbd9d324a5";
-
-    // 2. MUST BE THE 'SECRET' shown only ONCE when you created the key above
-    private const string ClientSecret = "Gsgx6hddm6Da6mtw-5PkUgvJbffWH23o";
-
-    // 3. MUST BE THE 'PROJECT ID' from Project Settings > General
-    private const string ProjectId = "3f735ce7-0797-4b51-98c9-e7abfcb3b585";
-
-    public UnityAuthService(HttpClient httpClient, ILogger<UnityAuthService> logger)
+    public UnityAuthService(HttpClient httpClient, IOptions<UnityAuthOptions> options, ILogger<UnityAuthService> logger)
     {
         _httpClient = httpClient;
+        _options = options.Value;
         _logger = logger;
     }
 
     public async Task<string> GetAccessTokenAsync()
     {
-        if (!string.IsNullOrEmpty(_accessToken)) return _accessToken;
-
-        _logger.LogInformation("Attempting token exchange...");
-
-        // Project ID is required in the URL
-        var url = $"https://services.api.unity.com/auth/v1/token-exchange?projectId={ProjectId}";
-
-        var request = new HttpRequestMessage(HttpMethod.Post, url);
-
-        // Basic Auth: base64(ClientId:ClientSecret)
-        var authBytes = Encoding.UTF8.GetBytes($"{ClientId}:{ClientSecret}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(authBytes));
-
-        // Sending an empty JSON object {} is the simplest valid body
-        request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-
-        var response = await _httpClient.SendAsync(request);
-        var body = await response.Content.ReadAsStringAsync();
-
-        if (!response.IsSuccessStatusCode)
+        if (!string.IsNullOrEmpty(_cachedToken) && DateTime.UtcNow < _expiresAtUtc)
         {
-            _logger.LogError("Auth Failed: {Body}", body);
-            throw new Exception("Unity rejected the Key ID or Secret.");
+            return _cachedToken;
         }
 
-        // Quick manual parse to avoid deserialization issues
-        using var doc = JsonDocument.Parse(body);
-        _accessToken = doc.RootElement.GetProperty("accessToken").GetString();
+        await _tokenLock.WaitAsync();
+        try
+        {
+            if (!string.IsNullOrEmpty(_cachedToken) && DateTime.UtcNow < _expiresAtUtc)
+            {
+                return _cachedToken;
+            }
 
-        return _accessToken!;
+            if (string.IsNullOrWhiteSpace(_options.KeyId) || string.IsNullOrWhiteSpace(_options.SecretKey))
+            {
+                throw new InvalidOperationException("UnityAuth KeyId and SecretKey are not configured.");
+            }
+
+            var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_options.KeyId}:{_options.SecretKey}"));
+            var requestUri = _options.TokenExchangeUrl;
+            if (!string.IsNullOrWhiteSpace(_options.ProjectId))
+            {
+                var separator = requestUri.Contains('?') ? "&" : "?";
+                requestUri = $"{requestUri}{separator}projectId={Uri.EscapeDataString(_options.ProjectId)}";
+                if (!string.IsNullOrWhiteSpace(_options.EnvironmentId))
+                {
+                    requestUri = $"{requestUri}&environmentId={Uri.EscapeDataString(_options.EnvironmentId)}";
+                }
+            }
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, requestUri);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials);
+            request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.SendAsync(request);
+            var body = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Unity token exchange failed: {Status} {Body}", (int)response.StatusCode, body);
+                throw new HttpRequestException($"Unity token exchange failed: {(int)response.StatusCode} {body}");
+            }
+
+            var token = JsonConvert.DeserializeObject<UnityTokenResponse>(body);
+            if (string.IsNullOrWhiteSpace(token?.AccessToken))
+            {
+                throw new InvalidOperationException("Unity token exchange returned no access token.");
+            }
+
+            _cachedToken = token.AccessToken;
+            _expiresAtUtc = DateTime.UtcNow.AddMinutes(50);
+            return _cachedToken;
+        }
+        finally
+        {
+            _tokenLock.Release();
+        }
+    }
+
+    private sealed class UnityTokenResponse
+    {
+        [JsonProperty("accessToken")]
+        public string? AccessToken { get; set; }
     }
 }

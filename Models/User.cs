@@ -23,4 +23,10 @@ public class User
     
     [BsonElement("lastLogin")]
     public DateTime? LastLogin { get; set; }
+
+    [BsonElement("role")]
+    public string Role { get; set; } = "Player";
+
+    [BsonElement("discordId")]
+    public string? DiscordId { get; set; }
 }

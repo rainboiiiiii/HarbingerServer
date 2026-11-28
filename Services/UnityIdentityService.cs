@@ -2,6 +2,8 @@
 using System.Net.Http.Headers;
 using System.Text;
 
+namespace GameBackend.Api.Services;
+
 public class UnityIdentityService
 {
     private readonly HttpClient _httpClient;

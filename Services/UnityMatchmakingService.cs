@@ -66,7 +66,7 @@ public class UnityMatchmakingService
         }
 
         var ticketResponse = JsonConvert.DeserializeObject<UnityMatchmakingTicketResponse>(responseContent);
-        return ticketResponse?.Id;
+        return ticketResponse?.Id ?? throw new InvalidOperationException("Matchmaking ticket response did not include an id.");
     }
 
     public async Task DeleteTicketAsync(string ticketId)

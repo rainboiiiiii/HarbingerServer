@@ -16,6 +16,10 @@ builder.Services.Configure<ProgressionOptions>(builder.Configuration.GetSection(
 builder.Services.Configure<BattlePassOptions>(builder.Configuration.GetSection("BattlePass"));
 builder.Services.Configure<MatchmakingOptions>(builder.Configuration.GetSection("Matchmaking"));
 builder.Services.Configure<CorsOptions>(builder.Configuration.GetSection("Cors"));
+builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
+builder.Services.Configure<GameServerOptions>(builder.Configuration.GetSection("GameServer"));
+builder.Services.Configure<UnityMatchmakingOptions>(builder.Configuration.GetSection("UnityMatchmaking"));
+builder.Services.Configure<UnityAuthOptions>(builder.Configuration.GetSection("UnityAuth"));
 
 builder.Services.Configure<JsonOptions>(options =>
 {
@@ -29,6 +33,10 @@ builder.Services.AddSingleton<LoginRateLimiter>();
 builder.Services.AddSingleton<ProgressionService>();
 builder.Services.AddSingleton<MatchmakingService>();
 builder.Services.AddSingleton<MatchReportService>();
+builder.Services.AddSingleton<GameServerService>();
+builder.Services.AddHttpClient<UnityAuthService>();
+builder.Services.AddHttpClient<UnityMatchmakingService>();
+builder.Services.AddHttpClient<UnityIdentityService>();
 
 builder.Services.AddCors(options =>
 {
@@ -124,6 +132,7 @@ app.MapAccountEndpoints();
 app.MapProgressionEndpoints();
 app.MapMatchmakingEndpoints();
 app.MapMatchReportEndpoints();
+app.MapAdminEndpoints();
 
 app.MapGet("/health", () => Results.Json(new { status = "ok" }))
     .WithName("Health");

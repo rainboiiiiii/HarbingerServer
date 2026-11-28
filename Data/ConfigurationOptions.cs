@@ -34,3 +34,29 @@ public class CorsOptions
 {
     public string[] AllowedOrigins { get; set; } = Array.Empty<string>();
 }
+
+public class AdminOptions
+{
+    public string ApiKey { get; set; } = string.Empty;
+}
+
+public class GameServerOptions
+{
+    public string ExecutablePath { get; set; } = string.Empty;
+    public string WorkingDirectory { get; set; } = string.Empty;
+}
+
+public class UnityMatchmakingOptions
+{
+    public string BaseUrl { get; set; } = "https://matchmaker.services.api.unity.com";
+    public string ProjectId { get; set; } = string.Empty;
+}
+
+public class UnityAuthOptions
+{
+    public string KeyId { get; set; } = string.Empty;
+    public string SecretKey { get; set; } = string.Empty;
+    public string ProjectId { get; set; } = string.Empty;
+    public string EnvironmentId { get; set; } = "production";
+    public string TokenExchangeUrl { get; set; } = "https://services.api.unity.com/auth/v2/token-exchange";
+}
