@@ -29,6 +29,7 @@ public class MongoDbContext
     public IMongoCollection<UserBattlePassClaim> UserBattlePassClaims => _database.GetCollection<UserBattlePassClaim>("user_battlepass_claims");
     public IMongoCollection<QueueTicket> QueueTickets => _database.GetCollection<QueueTicket>("queue_tickets");
     public IMongoCollection<Match> Matches => _database.GetCollection<Match>("matches");
+    public IMongoCollection<Warning> Warnings => _database.GetCollection<Warning>("warnings");
 
     public async Task EnsureIndexesAsync(CancellationToken cancellationToken = default)
     {

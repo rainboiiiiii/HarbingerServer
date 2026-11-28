@@ -29,4 +29,13 @@ public class User
 
     [BsonElement("discordId")]
     public string? DiscordId { get; set; }
+
+    [BsonElement("isBanned")]
+    public bool IsBanned { get; set; }
+
+    [BsonElement("banExpiresAt")]
+    public DateTime? BanExpiresAt { get; set; }
+
+    [BsonElement("banReason")]
+    public string? BanReason { get; set; }
 }

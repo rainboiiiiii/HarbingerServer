@@ -18,7 +18,7 @@ public static class MatchmakingEndpoints
         group.MapGet("/match/{matchId}", GetMatchAsync).WithOpenApi();
     }
 
-    private static async Task<IResult> EnqueueAsync(
+    public static async Task<IResult> EnqueueAsync(
         HttpContext context,
         EnqueueRequest request,
         MatchmakingService matchmakingService,
@@ -52,7 +52,7 @@ public static class MatchmakingEndpoints
         });
     }
 
-    private static async Task<IResult> CancelAsync(
+    public static async Task<IResult> CancelAsync(
         HttpContext context,
         MatchmakingService matchmakingService,
         CancellationToken ct)
@@ -66,7 +66,7 @@ public static class MatchmakingEndpoints
         });
     }
 
-    private static async Task<IResult> StatusAsync(
+    public static async Task<IResult> StatusAsync(
         HttpContext context,
         MatchmakingService matchmakingService,
         CancellationToken ct)
@@ -76,7 +76,7 @@ public static class MatchmakingEndpoints
         return ApiResults.Ok(status);
     }
 
-    private static async Task<IResult> GetMatchAsync(
+    public static async Task<IResult> GetMatchAsync(
         string matchId,
         MatchmakingService matchmakingService,
         CancellationToken ct)

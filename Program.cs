@@ -130,9 +130,11 @@ app.UseAuthorization();
 
 app.MapAccountEndpoints();
 app.MapProgressionEndpoints();
-app.MapMatchmakingEndpoints();
+MatchmakingEndpoints.MapMatchmakingEndpoints(app);
 app.MapMatchReportEndpoints();
 app.MapAdminEndpoints();
+app.MapModerationEndpoints();
+app.MapDiscordEndpoints();
 
 app.MapGet("/health", () => Results.Json(new { status = "ok" }))
     .WithName("Health");

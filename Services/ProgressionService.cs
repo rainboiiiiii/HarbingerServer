@@ -61,6 +61,69 @@ public class ProgressionService
         return await BuildResponseAsync(userId, progression, ct);
     }
 
+    public Task<ProgressionResponse> AddRewardsAsync(string userId, long xpToAdd, int seasonXpToAdd, int dustToAdd, int crystalsToAdd, CancellationToken ct = default)
+        => AddRewardsAsync(userId, xpToAdd + seasonXpToAdd, dustToAdd, crystalsToAdd, ct);
+
+    public async Task GrantItemsAsync(string userId, IEnumerable<string> items, int quantity, CancellationToken ct = default)
+    {
+        var progression = await EnsureProgressionAsync(userId, ct);
+        var count = Math.Max(1, quantity);
+        var changed = false;
+
+        foreach (var item in items)
+        {
+            if (string.IsNullOrWhiteSpace(item))
+            {
+                continue;
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                progression.Inventory.Add(item);
+                changed = true;
+            }
+        }
+
+        if (!changed)
+        {
+            return;
+        }
+
+        await _db.UserProgressions.ReplaceOneAsync(
+            p => p.Id == userId,
+            progression,
+            new ReplaceOptions { IsUpsert = true },
+            ct);
+    }
+
+    public async Task GrantWeaponsAsync(string userId, IEnumerable<string> weapons, CancellationToken ct = default)
+    {
+        var progression = await EnsureProgressionAsync(userId, ct);
+        var changed = false;
+
+        foreach (var weapon in weapons)
+        {
+            if (string.IsNullOrWhiteSpace(weapon) || progression.Inventory.Contains(weapon))
+            {
+                continue;
+            }
+
+            progression.Inventory.Add(weapon);
+            changed = true;
+        }
+
+        if (!changed)
+        {
+            return;
+        }
+
+        await _db.UserProgressions.ReplaceOneAsync(
+            p => p.Id == userId,
+            progression,
+            new ReplaceOptions { IsUpsert = true },
+            ct);
+    }
+
     public async Task<ProgressionResponse> PurchaseItemAsync(string userId, string itemId, string currencyType, int cost, CancellationToken ct = default)
     {
         var progression = await EnsureProgressionAsync(userId, ct);

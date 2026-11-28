@@ -19,7 +19,7 @@ public class GameServerService
         _gameServerOptions = gameServerOptions.Value;
     }
 
-    public async Task<(string serverIp, int serverPort)> ProvisionServerAsync(string matchId, string map, CancellationToken ct = default)
+    public Task<(string serverIp, int serverPort)> ProvisionServerAsync(string matchId, string map, CancellationToken ct = default)
     {
         _logger.LogInformation("Attempting to provision game server for Match {MatchId} on map {Map}", matchId, map);
 
@@ -64,7 +64,7 @@ public class GameServerService
                 if (_activeGameServers.TryAdd(matchId, process))
                 {
                     _logger.LogInformation("Game server process started for Match {MatchId} at {IpAddress}:{Port}. PID: {ProcessId}", matchId, serverIp, serverPort, process.Id);
-                    return (serverIp, serverPort);
+                    return Task.FromResult((serverIp, serverPort));
                 }
                 else
                 {
