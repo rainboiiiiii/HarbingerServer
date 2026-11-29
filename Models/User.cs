@@ -3,6 +3,7 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace GameBackend.Api.Models;
 
+[BsonIgnoreExtraElements]
 public class User
 {
     [BsonId]
@@ -38,4 +39,37 @@ public class User
 
     [BsonElement("banReason")]
     public string? BanReason { get; set; }
+
+    [BsonElement("xp")]
+    public long Xp { get; set; }
+
+    [BsonElement("level")]
+    public int Level { get; set; }
+
+    [BsonElement("dust")]
+    public int Dust { get; set; }
+
+    [BsonElement("crystals")]
+    public int Crystals { get; set; }
+
+    [BsonElement("inventory")]
+    public List<string> Inventory { get; set; } = new();
+
+    [BsonElement("ownedWeapons")]
+    public List<string> OwnedWeapons { get; set; } = new();
+
+    [BsonElement("hasPremiumPass")]
+    public bool HasPremiumPass { get; set; }
+
+    [BsonElement("currentSeason")]
+    public int CurrentSeason { get; set; }
+
+    [BsonElement("seasonPassXp")]
+    public long SeasonPassXp { get; set; }
+
+    [BsonElement("seasonPassLevel")]
+    public int SeasonPassLevel { get; set; }
+
+    [BsonElement("lastClaimedAt")]
+    public DateTime? LastClaimedAt { get; set; }
 }

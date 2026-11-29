@@ -243,16 +243,34 @@ public class ProgressionService
 
         if (progression == null)
         {
+            var account = await _db.Users.Find(u => u.Id == userId).FirstOrDefaultAsync(ct);
+            var inventory = new List<string>();
+            if (account?.Inventory != null)
+            {
+                inventory.AddRange(account.Inventory.Where(item => !string.IsNullOrWhiteSpace(item)));
+            }
+
+            if (account?.OwnedWeapons != null)
+            {
+                foreach (var weapon in account.OwnedWeapons)
+                {
+                    if (!string.IsNullOrWhiteSpace(weapon) && !inventory.Contains(weapon))
+                    {
+                        inventory.Add(weapon);
+                    }
+                }
+            }
+
             progression = new UserProgression
             {
                 Id = userId,
-                Xp = 0,
-                Level = 0,
-                HasPremiumPass = false,
-                CurrentSeason = desiredSeason,
-                Dust = 0,
-                Crystals = 0,
-                Inventory = new List<string>()
+                Xp = account?.Xp ?? 0,
+                Level = account?.Level ?? 0,
+                HasPremiumPass = account?.HasPremiumPass ?? false,
+                CurrentSeason = account?.CurrentSeason > 0 ? account.CurrentSeason : desiredSeason,
+                Dust = account?.Dust ?? 0,
+                Crystals = account?.Crystals ?? 0,
+                Inventory = inventory
             };
             await _db.UserProgressions.InsertOneAsync(progression, cancellationToken: ct);
             return progression;
