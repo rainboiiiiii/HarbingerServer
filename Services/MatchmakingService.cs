@@ -20,6 +20,12 @@ public class MatchmakingService
 
     public async Task<(QueueTicket ticket, bool conflict)> EnqueueAsync(string userId, string mode, string region, int? playersPerMatch, CancellationToken ct = default)
     {
+        if (_options.Maps != null && _options.Maps.Length > 0 &&
+            !_options.Maps.Contains(mode, StringComparer.Ordinal))
+        {
+            throw new InvalidOperationException("Unknown map");
+        }
+
         var playersNeeded = playersPerMatch ?? _options.DefaultPlayersPerMatch;
         var existing = await _db.QueueTickets
             .Find(q => q.UserId == userId && q.Mode == mode && q.Region == region && q.State == "queued")
@@ -101,7 +107,7 @@ public class MatchmakingService
 
         if (ticket.State == "matched" && ticket.MatchId != null)
         {
-            var match = await GetMatchAsync(ticket.MatchId, ct);
+            var match = await GetMatchAsync(ticket.MatchId, userId, ct);
             if (match != null)
             {
                 return new MatchStatusResponse
@@ -115,7 +121,7 @@ public class MatchmakingService
         return new MatchStatusResponse { Status = "idle" };
     }
 
-    public async Task<MatchInfo?> GetMatchAsync(string matchId, CancellationToken ct = default)
+    public async Task<MatchInfo?> GetMatchAsync(string matchId, string callerUserId, CancellationToken ct = default)
     {
         var match = await _db.Matches.Find(m => m.Id == matchId).FirstOrDefaultAsync(ct);
         if (match == null)
@@ -123,6 +129,44 @@ public class MatchmakingService
             return null;
         }
 
+        return ToMatchInfo(match, callerUserId);
+    }
+
+    public async Task<MatchInfo> PublishRelayCodeAsync(string matchId, string callerUserId, string joinCode, CancellationToken ct = default)
+    {
+        var match = await _db.Matches.Find(m => m.Id == matchId).FirstOrDefaultAsync(ct);
+        if (match == null)
+        {
+            throw new InvalidOperationException("Match not found");
+        }
+
+        var hostId = HostOf(match);
+        if (!string.Equals(hostId, callerUserId, StringComparison.Ordinal))
+        {
+            throw new UnauthorizedAccessException("Only the host can publish a join code");
+        }
+
+        if (joinCode.Length < 4 || joinCode.Length > 16)
+        {
+            throw new InvalidOperationException("joinCode is not valid");
+        }
+
+        var update = Builders<Match>.Update.Set(m => m.JoinCode, joinCode);
+        await _db.Matches.UpdateOneAsync(m => m.Id == matchId, update, cancellationToken: ct);
+        match.JoinCode = joinCode;
+        return ToMatchInfo(match, callerUserId);
+    }
+
+    private static string HostOf(Match match)
+    {
+        if (!string.IsNullOrEmpty(match.HostUserId))
+            return match.HostUserId;
+        return match.Players.Count > 0 ? match.Players[0] : string.Empty;
+    }
+
+    private static MatchInfo ToMatchInfo(Match match, string callerUserId)
+    {
+        var hostId = HostOf(match);
         return new MatchInfo
         {
             MatchId = match.Id,
@@ -130,8 +174,44 @@ public class MatchmakingService
             Region = match.Region,
             Players = match.Players,
             CreatedAt = match.CreatedAt,
-            State = match.State
+            State = match.State,
+            HostUserId = hostId,
+            JoinCode = match.JoinCode ?? string.Empty,
+            IsHost = !match.ServerHosted && string.Equals(hostId, callerUserId, StringComparison.Ordinal)
         };
+    }
+
+    public async Task<List<Match>> ListWaitingForServerAsync(CancellationToken ct = default)
+    {
+        var filter = Builders<Match>.Filter.Eq(m => m.ServerHosted, true) &
+                     Builders<Match>.Filter.Eq(m => m.State, "matched") &
+                     Builders<Match>.Filter.Or(
+                         Builders<Match>.Filter.Eq(m => m.JoinCode, string.Empty),
+                         Builders<Match>.Filter.Eq(m => m.JoinCode, null));
+        return await _db.Matches.Find(filter).SortBy(m => m.CreatedAt).Limit(8).ToListAsync(ct);
+    }
+
+    public async Task<Match> ClaimSessionAsync(string matchId, string joinCode, CancellationToken ct = default)
+    {
+        if (joinCode.Length < 4 || joinCode.Length > 16)
+            throw new InvalidOperationException("joinCode is not valid");
+
+        var filter = Builders<Match>.Filter.Eq(m => m.Id, matchId) &
+                     Builders<Match>.Filter.Eq(m => m.ServerHosted, true) &
+                     Builders<Match>.Filter.Or(
+                         Builders<Match>.Filter.Eq(m => m.JoinCode, string.Empty),
+                         Builders<Match>.Filter.Eq(m => m.JoinCode, null));
+        var update = Builders<Match>.Update
+            .Set(m => m.JoinCode, joinCode)
+            .Set(m => m.State, "hosted");
+        var claimed = await _db.Matches.FindOneAndUpdateAsync(
+            filter,
+            update,
+            new FindOneAndUpdateOptions<Match> { ReturnDocument = ReturnDocument.After },
+            ct);
+        if (claimed == null)
+            throw new InvalidOperationException("Match is no longer waiting for a server");
+        return claimed;
     }
 
     private async Task TryFormMatchAsync(string mode, string region, int playersPerMatch, CancellationToken ct)
@@ -166,7 +246,9 @@ public class MatchmakingService
                 Region = region,
                 State = "matched",
                 CreatedAt = DateTime.UtcNow,
-                Players = candidates.Select(c => c.UserId).ToList()
+                Players = candidates.Select(c => c.UserId).ToList(),
+                HostUserId = string.Empty,
+                ServerHosted = true
             };
 
             await _db.Matches.InsertOneAsync(session, match, cancellationToken: ct);
@@ -227,7 +309,9 @@ public class MatchmakingService
                 Region = region,
                 State = "matched",
                 CreatedAt = DateTime.UtcNow,
-                Players = candidates.Select(c => c.UserId).ToList()
+                Players = candidates.Select(c => c.UserId).ToList(),
+                HostUserId = string.Empty,
+                ServerHosted = true
             };
             await _db.Matches.InsertOneAsync(match, cancellationToken: ct);
         }

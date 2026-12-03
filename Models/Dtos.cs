@@ -38,6 +38,18 @@ public class EnqueueRequest
     public int PlayersPerMatch { get; set; } = 4;
 }
 
+public class PublishRelayRequest
+{
+    public string JoinCode { get; set; } = string.Empty;
+}
+
+public class EnemyRuleDto
+{
+    public string Id { get; set; } = string.Empty;
+    public float Health { get; set; }
+    public float Damage { get; set; }
+}
+
 public class MatchStatusResponse
 {
     public string Status { get; set; } = "idle";
@@ -61,6 +73,9 @@ public class MatchInfo
     public IReadOnlyCollection<string> Players { get; set; } = Array.Empty<string>();
     public DateTime CreatedAt { get; set; }
     public string State { get; set; } = string.Empty;
+    public string HostUserId { get; set; } = string.Empty;
+    public string JoinCode { get; set; } = string.Empty;
+    public bool IsHost { get; set; }
 }
 
 public class MatchReportRequest

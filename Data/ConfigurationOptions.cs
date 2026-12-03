@@ -28,6 +28,12 @@ public class BattlePassOptions
 public class MatchmakingOptions
 {
     public int DefaultPlayersPerMatch { get; set; } = 4;
+    public string[] Maps { get; set; } = new[] { "Outer Edge", "Scorched Plains" };
+}
+
+public class DedicatedServerOptions
+{
+    public string ApiKey { get; set; } = string.Empty;
 }
 
 public class CorsOptions

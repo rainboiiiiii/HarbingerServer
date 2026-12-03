@@ -25,9 +25,18 @@ public class MatchReportService
             throw new InvalidOperationException("Match not found");
         }
 
-        if (!string.Equals(request.HostId, callerUserId, StringComparison.Ordinal))
+        if (match.ServerHosted)
         {
-            throw new UnauthorizedAccessException("Only the host can report results");
+            if (!match.Players.Contains(callerUserId))
+                throw new UnauthorizedAccessException("Only a player in this match can report results");
+        }
+        else
+        {
+            var hostId = string.IsNullOrEmpty(match.HostUserId)
+                ? (match.Players.Count > 0 ? match.Players[0] : string.Empty)
+                : match.HostUserId;
+            if (!string.Equals(hostId, callerUserId, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("Only the host can report results");
         }
 
         if (!match.Players.Contains(request.HostId))
@@ -85,9 +94,9 @@ public class MatchReportService
             throw new ArgumentOutOfRangeException(nameof(summary.WavesCleared), "wavesCleared must be between 0 and 100");
         }
 
-        if (summary.Kills < 0 || summary.Kills > 100000)
+        if (summary.Kills < 0 || summary.Kills > summary.DurationSeconds * 4)
         {
-            throw new ArgumentOutOfRangeException(nameof(summary.Kills), "kills must be between 0 and 100000");
+            throw new ArgumentOutOfRangeException(nameof(summary.Kills), "kills exceed what this match duration can produce");
         }
     }
 
